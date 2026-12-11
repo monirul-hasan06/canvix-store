@@ -18,7 +18,12 @@ const sessionSecret = process.env.SESSION_SECRET;
 app.use(express.json({ limit: "8mb" }));
 app.get("/api/content", async (_req, res) => {
   res.setHeader("Cache-Control", "no-store, max-age=0");
-  res.json({ ...(await loadContent()), orderEmail: orderRecipient || "" });
+  try {
+    res.json({ ...(await loadContent()), orderEmail: orderRecipient || "" });
+  } catch (error) {
+    console.error("Content endpoint failed", error);
+    res.status(503).json({ error: "Store content is temporarily unavailable." });
+  }
 });
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: false, legacyHeaders: false });
@@ -43,6 +48,9 @@ function signSession(value: string): string {
 }
 
 app.post("/api/admin/login", authLimiter, (req, res) => {
+  if (!adminEmail || !adminPassword || !sessionSecret) {
+    return res.status(503).json({ error: "Admin login is not configured. Set ADMIN_EMAIL, ADMIN_PASSWORD, and SESSION_SECRET in Vercel." });
+  }
   const email = clean(req.body?.email, 254).toLowerCase();
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   const validEmail = email === adminEmail;
