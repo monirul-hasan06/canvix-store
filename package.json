@@ -29,11 +29,12 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.6.2",
-    "nodemailer": "^9.0.5",
+    "nodemailer": "^10.6.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-helmet-async": "^3.0.0",
     "react-router-dom": "^7.18.2",
-    "serverless-http": "^4.0.0"
+    "serverless-http": "^4.0.0",
+    "@supabase/supabase-js": "^2.57.0"
   }
 }

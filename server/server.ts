@@ -6,6 +6,7 @@ import nodemailer from "nodemailer";
 import { loadContent, saveContent, sanitizeBook, validateBook } from "./contentStore";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { getSupabase } from "./supabase";
 
 export const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -212,6 +213,29 @@ app.post("/api/orders", async (req, res) => {
     await transporter.verify();
     const orderId = `CANVIX-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`;
     const submittedAt = new Date().toISOString();
+    const supabase = getSupabase();
+    if (supabase) {
+      const { error } = await supabase.from("orders").insert({
+        order_id: orderId,
+        full_name: fullName,
+        email: gmail,
+        book_id: book.id,
+        book_slug: book.slug,
+        book_title: book.title.en,
+        payment_method: paymentMethod,
+        payment_method_name: selectedPayment.name,
+        sender_mobile: senderMobile,
+        transaction_id: transactionId,
+        payment_amount: paymentAmount,
+        customer_message: customerMessage || null,
+        status: "pending",
+        submitted_at: submittedAt,
+      });
+      if (error) {
+        console.error("Order database insert failed", error);
+        return res.status(502).json({ error: "Could not save the order. Please try again later." });
+      }
+    }
     await transporter.sendMail({
       from: smtpUser,
       to: orderRecipient,

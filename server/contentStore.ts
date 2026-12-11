@@ -5,6 +5,7 @@ import { books as seedBooks } from "../src/data/books";
 import { DEFAULT_PAYMENT_METHODS, type PaymentOption } from "../src/data/site";
 import { type SiteCopy } from "../src/i18n/dictionary";
 import type { Book } from "../src/types/book";
+import { getSupabase } from "./supabase";
 
 export type Category = { id: string; name: { bn: string; en: string }; visible?: boolean };
 
@@ -49,20 +50,33 @@ const initialStore = (): ContentStore => ({
 
 export async function loadContent(): Promise<ContentStore> {
   try {
+    const supabase = getSupabase();
+    if (supabase) {
+      const { data, error } = await supabase.from("app_content").select("content").eq("id", "main").maybeSingle();
+      if (error) throw error;
+      if (data?.content) return normalizeContent(data.content as ContentStore);
+    }
     if (durableStore) {
       const stored = await durableStore.get("content", { type: "json" }) as ContentStore | null;
       if (stored) return normalizeContent(stored);
     }
-    const parsed = JSON.parse(await readFile(storePath, "utf8")) as ContentStore;
-    return normalizeContent(parsed);
+    const parsed = normalizeContent(JSON.parse(await readFile(storePath, "utf8")) as ContentStore);
+    if (supabase) await saveContent(parsed);
+    return parsed;
   } catch {
     const seeded = initialStore();
-    if (!process.env.VERCEL) await saveContent(seeded);
+    if (!process.env.VERCEL || getSupabase()) await saveContent(seeded);
     return seeded;
   }
 }
 
 export async function saveContent(content: ContentStore): Promise<void> {
+  const supabase = getSupabase();
+  if (supabase) {
+    const { error } = await supabase.from("app_content").upsert({ id: "main", content, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return;
+  }
   if (durableStore) {
     await durableStore.setJSON("content", content);
     return;
