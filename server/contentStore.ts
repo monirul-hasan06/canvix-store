@@ -53,19 +53,34 @@ export async function loadContent(): Promise<ContentStore> {
     const supabase = getSupabase();
     if (supabase) {
       const { data, error } = await supabase.from("app_content").select("content").eq("id", "main").maybeSingle();
-      if (error) throw error;
-      if (data?.content) return normalizeContent(data.content as ContentStore);
+      if (error) {
+        console.error("Supabase content read failed; using fallback content", error.message);
+      } else if (data?.content) {
+        return normalizeContent(data.content as ContentStore);
+      }
     }
     if (durableStore) {
       const stored = await durableStore.get("content", { type: "json" }) as ContentStore | null;
       if (stored) return normalizeContent(stored);
     }
     const parsed = normalizeContent(JSON.parse(await readFile(storePath, "utf8")) as ContentStore);
-    if (supabase) await saveContent(parsed);
+    if (supabase) {
+      try {
+        await saveContent(parsed);
+      } catch (error) {
+        console.error("Supabase content seed failed; continuing with fallback content", error instanceof Error ? error.message : error);
+      }
+    }
     return parsed;
   } catch {
     const seeded = initialStore();
-    if (!process.env.VERCEL || getSupabase()) await saveContent(seeded);
+    if (!process.env.VERCEL || getSupabase()) {
+      try {
+        await saveContent(seeded);
+      } catch (error) {
+        console.error("Content fallback save failed", error instanceof Error ? error.message : error);
+      }
+    }
     return seeded;
   }
 }
