@@ -10,7 +10,7 @@ import { getSupabase } from "./supabase";
 
 export const app = express();
 const port = Number(process.env.PORT || 3001);
-const orderRecipient = process.env.ORDER_RECIPIENT || process.env["OWNER_" + "EMAIL"];
+const orderRecipient = process.env.ORDER_RECIPIENT || process.env["OWNER_" + "EMAIL"] || process.env.ADMIN_EMAIL;
 const adminEmail = (process.env.ADMIN_EMAIL || orderRecipient || "").toLowerCase();
 const adminPassword = process.env.ADMIN_PASSWORD;
 const sessionSecret = process.env.SESSION_SECRET;
